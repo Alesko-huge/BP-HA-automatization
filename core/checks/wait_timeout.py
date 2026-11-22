@@ -135,11 +135,13 @@ def traverse_actions(
                 )
             )
 
-        # Rekurzivne prechadzanie paralelnych vetiev 'parallel'
+        # Rekurzivne prechadzanie paralelnych vetiev parallel
+        # HA pritom v YAML podporuje dva rozne formaty zapisu vetiev
         if "parallel" in action:
             parallel_data = action["parallel"]
             if isinstance(parallel_data, list):
                 for parallel_index, parallel_item in enumerate(parallel_data):
+                    #  Vetva je zabalena v kluci sequence
                     if isinstance(parallel_item, dict) and "sequence" in parallel_item:
                         sequence_raw = parallel_item["sequence"]
                         sequence_items = sequence_raw if isinstance(sequence_raw, list) else [sequence_raw]
@@ -151,6 +153,7 @@ def traverse_actions(
                                 rule,
                             )
                         )
+                    # Kompaktny zapis, kde vetva je priamo samotna akcia
                     elif isinstance(parallel_item, dict):
                         findings.extend(
                             traverse_actions(
