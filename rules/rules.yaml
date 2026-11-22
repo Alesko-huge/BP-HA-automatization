@@ -1,0 +1,10 @@
+rules:
+  - id: "RULE-03"
+    name: "Missing timeout in wait action"
+    enabled: true
+    severity: "error"
+    check_type: "wait_without_timeout"
+    message:
+      what: "Čakacia akcia (wait_for_trigger alebo wait_template) nemá definovaný timeout."
+      why: "Bez timeoutu môže automatizácia uviaznuť v neobmedzenom čakaní a zablokovať svoje dokončenie."
+      how: "Pridajte kľúč 'timeout' (napr. timeout: '00:15:00') do čakacej akcie."
