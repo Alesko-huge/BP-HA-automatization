@@ -1,0 +1,3 @@
+analyze:
+  name: Analyzovať spoľahlivosť automatizácií
+  description: Spustí pravidlovú analýzu automatizácií a synchronizuje nájdené problémy do systému Opravy.

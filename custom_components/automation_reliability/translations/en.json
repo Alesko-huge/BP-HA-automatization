@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Automation Reliability Analyzer",
+        "description": "Chcete nastaviť Automation Reliability Analyzer?"
+      }
+    },
+    "abort": {
+      "already_configured": "Táto integrácia je už nakonfigurovaná."
+    }
+  },
+  "issues": {
+    "reliability_finding": {
+      "title": "[{rule_id}] {automation}",
+      "description": "V automatizácii `{automation}` bol nájdený problém na ceste `{path}`.\n\n**Čo je zle:**\n{what}\n\n**Prečo je to problém:**\n{why}\n\n**Ako to opraviť:**\n{how}"
+    }
+  }
+}
