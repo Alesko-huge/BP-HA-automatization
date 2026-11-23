@@ -9,9 +9,9 @@ def load_rules(
     rules_path: str | Path | None = None,
     include_disabled: bool = False,
 ) -> list[Rule]:
-    # Ak cesta nie je zadana, pouzijeme predvolenu cestu k rules/rules.yaml
+    # Ak cesta nie je zadana, pouzijeme predvolenu cestu k rules.yaml vedla core
     if rules_path is None:
-        target_path = Path("rules/rules.yaml")
+        target_path = Path(__file__).parent.parent / "rules.yaml"
     else:
         target_path = Path(rules_path)
 

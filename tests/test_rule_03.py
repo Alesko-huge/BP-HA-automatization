@@ -8,8 +8,13 @@ from core.models import Rule
 
 @pytest.fixture
 def rules_catalog() -> list[Rule]:
-    # Nacitanie pravidiel z katalogu rules/rules.yaml
-    catalog_path = Path(__file__).parent.parent / "rules" / "rules.yaml"
+    # Nacitanie pravidiel z predvoleneho katalogu rules.yaml
+    catalog_path = (
+        Path(__file__).parent.parent
+        / "custom_components"
+        / "automation_reliability"
+        / "rules.yaml"
+    )
     return load_rules(catalog_path)
 
 

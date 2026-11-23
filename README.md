@@ -1,1 +1,1 @@
-# BP-HA-automatization
+# Home Assistant Automation Reliability Analyzer

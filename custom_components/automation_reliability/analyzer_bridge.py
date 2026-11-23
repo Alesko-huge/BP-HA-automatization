@@ -9,35 +9,24 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.issue_registry import IssueSeverity
 from homeassistant.util import slugify
 
-try:
-    from .core.catalog import load_rules
-    from .core.engine import analyze
-    from .core.models import Finding, Rule
-except ImportError:
-    from core.catalog import load_rules
-    from core.engine import analyze
-    from core.models import Finding, Rule
-
+from .core.catalog import load_rules
+from .core.engine import analyze
+from .core.models import Finding, Rule
 from .const import DOMAIN
 
 logger = logging.getLogger(__name__)
 
 
 def get_rules_path(hass: HomeAssistant) -> Path:
-    # Hladame najprv v priecinku integracie: custom_components/automation_reliability/rules/rules.yaml
-    local_path = Path(__file__).parent / "rules" / "rules.yaml"
+    # Hladame priamo v priecinku integracie: custom_components/automation_reliability/rules.yaml
+    local_path = Path(__file__).parent / "rules.yaml"
     if local_path.is_file():
         return local_path
 
-    # V konfiguracnom priecinku HA: <config>/rules/rules.yaml
-    config_path = Path(hass.config.path("rules/rules.yaml"))
+    # Fallback na konfiguracny priecinok HA: <config>/rules.yaml
+    config_path = Path(hass.config.path("rules.yaml"))
     if config_path.is_file():
         return config_path
-
-    # Fallback na koren repozitara (pre vyvojarske prostredie)
-    repo_path = Path("rules/rules.yaml")
-    if repo_path.is_file():
-        return repo_path.resolve()
 
     return local_path
 
