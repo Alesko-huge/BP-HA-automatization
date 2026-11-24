@@ -3,17 +3,17 @@
     "step": {
       "user": {
         "title": "Automation Reliability Analyzer",
-        "description": "Chcete nastaviť Automation Reliability Analyzer?"
+        "description": "Do you want to set up Automation Reliability Analyzer?"
       }
     },
     "abort": {
-      "already_configured": "Táto integrácia je už nakonfigurovaná."
+      "already_configured": "This integration is already configured."
     }
   },
   "issues": {
     "reliability_finding": {
       "title": "[{rule_id}] {automation}",
-      "description": "V automatizácii `{automation}` bol nájdený problém na ceste `{path}`.\n\n**Čo je zle:**\n{what}\n\n**Prečo je to problém:**\n{why}\n\n**Ako to opraviť:**\n{how}"
+      "description": "An issue was found in automation `{automation}` at `{path}`.\n\n**What is wrong:**\n{what}\n\n**Why this is a problem:**\n{why}\n\n**How to fix:**\n{how}"
     }
   }
 }
