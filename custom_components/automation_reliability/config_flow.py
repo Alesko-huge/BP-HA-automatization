@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from .const import DOMAIN
 
 
-class AutomationReliabilityConfigFlow(ConfigFlow, domain=DOMAIN):
+class AutomationReliabilityConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     # Verzia konfiguracneho toku
     VERSION = 1
 
