@@ -36,6 +36,8 @@ def analyze(
 
         # Automatizaciu najprv znormalizujeme (zjednotime syntax)
         normalized_automation = normalize_automation(raw_automation)
+        raw_id = normalized_automation.get("id")
+        automation_id = str(raw_id) if raw_id not in (None, "") else None
 
         # Prejdeme vsetky pravidla z katalogu
         for rule in rules:
@@ -50,6 +52,9 @@ def analyze(
 
             # Spustime kontrolu a pridame zistene nalezy
             rule_findings = check_function(normalized_automation, rule)
+            for finding in rule_findings:
+                if finding.automation_id is None:
+                    finding.automation_id = automation_id
             collected_findings.extend(rule_findings)
 
     return collected_findings

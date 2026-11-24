@@ -240,3 +240,22 @@ def test_wait_template_and_nested_actions(rules_catalog: list[Rule]):
     assert "actions[1].choose[0].sequence[0].wait_for_trigger" in paths
     assert "actions[2].then[0].wait_for_trigger" in paths
     assert "actions[3].repeat.sequence[0].wait_template" in paths
+
+
+def test_finding_preserves_automation_id(rules_catalog: list[Rule]):
+    automations = [
+        {
+            "id": "auto_with_id",
+            "alias": "Rovnaky alias",
+            "actions": [{"wait_template": "{{ true }}"}],
+        },
+        {
+            "alias": "Rovnaky alias",
+            "actions": [{"wait_template": "{{ false }}"}],
+        },
+    ]
+
+    findings = analyze(automations, rules_catalog)
+    assert len(findings) == 2
+    assert findings[0].automation_id == "auto_with_id"
+    assert findings[1].automation_id is None

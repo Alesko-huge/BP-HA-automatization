@@ -79,17 +79,36 @@ async def async_run_analysis(hass: HomeAssistant) -> list[Finding]:
     return findings
 
 
+def _build_issue_id(finding: Finding, used_ids: set[str]) -> str:
+    auto_key = finding.automation_id or finding.automation_alias
+    auto_slug = slugify(auto_key) or "unknown_automation"
+    path_slug = slugify(finding.path) or "unknown_path"
+    base_id = f"{finding.rule_id}_{auto_slug}_{path_slug}"
+    candidate = base_id
+    suffix = 2
+    while candidate in used_ids:
+        candidate = f"{base_id}_{suffix}"
+        suffix += 1
+    return candidate
+
+
 def async_sync_repairs(hass: HomeAssistant, findings: list[Finding]) -> None:
     # Synchronizacia zistenych chyb do Home Assistant Repairs
     domain_data = hass.data.setdefault(DOMAIN, {})
-    previous_issues: set[str] = domain_data.setdefault("active_issues", set())
+    issue_registry = ir.async_get(hass)
+    registry_issues: set[str] = {
+        issue_id
+        for domain, issue_id in list(issue_registry.issues)
+        if domain == DOMAIN
+    }
+    previous_issues: set[str] = (
+        domain_data.setdefault("active_issues", set()) | registry_issues
+    )
 
     current_issues: set[str] = set()
 
     for finding in findings:
-        alias_slug = slugify(finding.automation_alias) or "unknown_automation"
-        path_slug = slugify(finding.path) or "unknown_path"
-        issue_id = f"{finding.rule_id}_{alias_slug}_{path_slug}"
+        issue_id = _build_issue_id(finding, current_issues)
         current_issues.add(issue_id)
 
         severity = (
@@ -116,7 +135,7 @@ def async_sync_repairs(hass: HomeAssistant, findings: list[Finding]) -> None:
             },
         )
 
-    # Automaticke vymazanie chyb, ktore uz pouzivatel opravil
+    # Automaticke vymazanie chyb, ktore uz pouzivatel opravil alebo odstranil
     for old_issue_id in previous_issues - current_issues:
         ir.async_delete_issue(hass, DOMAIN, old_issue_id)
 

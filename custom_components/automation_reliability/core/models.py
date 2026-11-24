@@ -41,6 +41,7 @@ class Finding:
     path: str
     severity: str
     message: FindingMessage = field(default_factory=FindingMessage)
+    automation_id: str | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.message, dict) and not isinstance(self.message, FindingMessage):
