@@ -43,6 +43,38 @@ def load_rules(
         enabled = bool(rule_entry.get("enabled", True))
         name = str(rule_entry.get("name", ""))
 
+        raw_layer = rule_entry.get("layer")
+        layer = (
+            int(raw_layer)
+            if isinstance(raw_layer, int) and not isinstance(raw_layer, bool)
+            else None
+        )
+
+        raw_refs = rule_entry.get("incident_refs")
+        if isinstance(raw_refs, list):
+            incident_refs = [str(ref) for ref in raw_refs]
+        elif isinstance(raw_refs, str):
+            incident_refs = [raw_refs]
+        else:
+            incident_refs = []
+
+        raw_params = rule_entry.get("params")
+        params = dict(raw_params) if isinstance(raw_params, dict) else {}
+
+        known_keys = {
+            "id",
+            "check_type",
+            "severity",
+            "enabled",
+            "name",
+            "layer",
+            "incident_refs",
+            "params",
+            "message",
+            "description",
+        }
+        extra = {str(k): v for k, v in rule_entry.items() if k not in known_keys}
+
         # Nacitanie strukturovanej spravy (what, why, how)
         message_data = rule_entry.get("message") or rule_entry.get("description") or {}
         if isinstance(message_data, dict):
@@ -60,7 +92,11 @@ def load_rules(
             severity=severity,
             enabled=enabled,
             name=name,
+            layer=layer,
+            incident_refs=incident_refs,
+            params=params,
             message=message,
+            extra=extra,
         )
 
         # Ak je pravidlo vypnute a neziadame aj vypnute, preskocime ho

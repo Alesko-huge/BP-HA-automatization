@@ -26,12 +26,19 @@ class Rule:
     severity: str = "error"
     enabled: bool = True
     name: str = ""
+    layer: int | None = None
+    incident_refs: list[str] = field(default_factory=list)
+    params: dict[str, Any] = field(default_factory=dict)
     message: FindingMessage = field(default_factory=FindingMessage)
     extra: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if isinstance(self.message, dict) and not isinstance(self.message, FindingMessage):
             self.message = FindingMessage(**self.message)
+        if self.params is None:
+            self.params = {}
+        if self.incident_refs is None:
+            self.incident_refs = []
 
 
 @dataclass
