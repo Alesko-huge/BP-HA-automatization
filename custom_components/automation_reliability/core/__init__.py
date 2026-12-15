@@ -1,9 +1,11 @@
 from .catalog import load_rules
 from .engine import analyze, register_check
-from .models import Finding, FindingMessage, Rule
+from .models import AnalysisContext, EntityInfo, Finding, FindingMessage, Rule
 from .normalizer import normalize_automation
 
 __all__ = [
+    "AnalysisContext",
+    "EntityInfo",
     "Finding",
     "FindingMessage",
     "Rule",

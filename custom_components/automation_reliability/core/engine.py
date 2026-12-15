@@ -1,26 +1,44 @@
+import inspect
 from typing import Any, Callable
 
 from .checks.wait_timeout import check_wait_without_timeout
-from .models import Finding, Rule
+from .models import AnalysisContext, Finding, Rule, normalize_label
 from .normalizer import normalize_automation
 
+CheckFn = Callable[..., list[Finding]]
+
 # Register kontrolnych funkcii pre jednotlive typy pravidiel (Mapa)
-check_registry: dict[str, Callable[[dict[str, Any], Rule], list[Finding]]] = {
+check_registry: dict[str, CheckFn] = {
     "wait_without_timeout": check_wait_without_timeout,
 }
 
 
-def register_check(
-    check_type: str,
-    check_fn: Callable[[dict[str, Any], Rule], list[Finding]],
-) -> None:
+def register_check(check_type: str, check_fn: CheckFn) -> None:
     # Umoznuje jednoducho pridavat nove pravidla do systemu v buducnosti
     check_registry[check_type] = check_fn
+
+
+def _is_rule_suppressed(labels: set[str], rule_id: str) -> bool:
+    rule_label = f"ignore_{normalize_label(rule_id)}"
+    return rule_label in labels
+
+
+def _run_check(
+    check_function: CheckFn,
+    automation: dict[str, Any],
+    rule: Rule,
+    context: AnalysisContext | None,
+) -> list[Finding]:
+    # Starsi typ kontrol berie 2 parametre, kontextove pravidla beru 3
+    if len(inspect.signature(check_function).parameters) >= 3:
+        return check_function(automation, rule, context)
+    return check_function(automation, rule)
 
 
 def analyze(
     automations: list[dict[str, Any]] | dict[str, Any],
     rules: list[Rule],
+    context: AnalysisContext | None = None,
 ) -> list[Finding]:
     # Zjednotime vstup na zoznam, ci uz pride jedna automatizacia alebo viacero
     if isinstance(automations, dict):
@@ -39,10 +57,19 @@ def analyze(
         raw_id = normalized_automation.get("id")
         automation_id = str(raw_id) if raw_id not in (None, "") else None
 
+        labels = (
+            context.automation_labels.get(automation_id, set())
+            if context is not None and automation_id is not None
+            else set()
+        )
+        # Automatizaciu so stitkom na potlacenie preskocime celu
+        if context is not None and context.ignore_label in labels:
+            continue
+
         # Prejdeme vsetky pravidla z katalogu
         for rule in rules:
-            # Vypnute pravidla preskocime
-            if not rule.enabled:
+            # Vypnute pravidla alebo pravidla potlacene stitkom preskocime
+            if not rule.enabled or _is_rule_suppressed(labels, rule.id):
                 continue
 
             # Najdeme prislusnu kontrolnu funkciu pre dane pravidlo
@@ -51,7 +78,7 @@ def analyze(
                 continue
 
             # Spustime kontrolu a pridame zistene nalezy
-            rule_findings = check_function(normalized_automation, rule)
+            rule_findings = _run_check(check_function, normalized_automation, rule, context)
             for finding in rule_findings:
                 if finding.automation_id is None:
                     finding.automation_id = automation_id
