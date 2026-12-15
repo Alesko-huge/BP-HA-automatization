@@ -14,6 +14,10 @@
     "reliability_finding": {
       "title": "[{rule_id}] {automation}",
       "description": "V automatizácii `{automation}` bol nájdený problém na ceste `{path}`.\n\n**Čo je zle:**\n{what}\n\n**Prečo je to problém:**\n{why}\n\n**Ako to opraviť:**\n{how}"
+    },
+    "analysis_failed": {
+      "title": "Analýza spoľahlivosti automatizácií zlyhala",
+      "description": "Analýzu automatizácií sa nepodarilo vykonať.\n\n**Dôvod:**\n{reason}"
     }
   }
 }

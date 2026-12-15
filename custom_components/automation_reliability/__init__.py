@@ -11,8 +11,14 @@ from homeassistant.core import (
     ServiceResponse,
     SupportsResponse,
 )
+from homeassistant.exceptions import HomeAssistantError
 
-from .analyzer_bridge import async_run_analysis, async_sync_repairs
+from .analyzer_bridge import (
+    AnalysisLoadError,
+    async_report_analysis_error,
+    async_run_analysis,
+    async_sync_repairs,
+)
 from .const import DOMAIN
 
 logger = logging.getLogger(__name__)
@@ -26,19 +32,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     domain_data = hass.data.setdefault(DOMAIN, {})
     listeners: list[Any] = domain_data.setdefault("listeners", [])
 
-    async def run_analysis_and_sync() -> list[Any]:
+    async def run_analysis_and_sync(raise_on_error: bool = False) -> list[Any]:
         try:
             findings = await async_run_analysis(hass)
             async_sync_repairs(hass, findings)
             logger.info("Analyza spolahlivosti dokoncena: najdenych %d chyb", len(findings))
             return findings
+        except AnalysisLoadError as err:
+            logger.error("Analyza spolahlivosti zlyhala: %s", err)
+            async_report_analysis_error(hass, str(err))
+            if raise_on_error:
+                raise HomeAssistantError(str(err)) from err
+            return []
         except Exception as err:
             logger.exception("Chyba pocas behu analyzy automatizacii: %s", err)
+            async_report_analysis_error(hass, str(err))
+            if raise_on_error:
+                raise HomeAssistantError(str(err)) from err
             return []
 
     async def handle_analyze(call: ServiceCall) -> ServiceResponse:
         # Obsluha volania sluzby automation_reliability.analyze
-        findings = await run_analysis_and_sync()
+        findings = await run_analysis_and_sync(raise_on_error=True)
         return {
             "count": len(findings),
             "findings": [

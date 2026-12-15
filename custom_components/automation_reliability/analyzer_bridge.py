@@ -16,6 +16,13 @@ from .const import DOMAIN
 
 logger = logging.getLogger(__name__)
 
+ANALYSIS_ERROR_ISSUE_ID = "analysis_failed"
+
+
+class AnalysisLoadError(Exception):
+    # Chyba pri citani pravidiel alebo konfiguracie automatizacii
+    pass
+
 
 def get_rules_path(hass: HomeAssistant) -> Path:
     # Hladame priamo v priecinku integracie: custom_components/automation_reliability/rules.yaml
@@ -34,35 +41,39 @@ def get_rules_path(hass: HomeAssistant) -> Path:
 def load_rules_file(rules_path: Path) -> list[Rule]:
     # Synchronne nacitanie pravidiel zo suboru
     if not rules_path.is_file():
-        logger.warning("Subor s pravidlami nebol najdeny na ceste %s", rules_path)
-        return []
+        raise AnalysisLoadError(f"Subor s pravidlami nebol najdeny na ceste {rules_path}")
     try:
         return load_rules(rules_path)
     except Exception as err:
-        logger.warning("Chyba pri nacitani pravidiel zo suboru %s: %s", rules_path, err)
-        return []
+        raise AnalysisLoadError(
+            f"Chyba pri nacitani pravidiel zo suboru {rules_path}: {err}"
+        ) from err
 
 
 def load_automations_file(file_path: str) -> list[dict[str, Any]]:
     # Synchronne nacitanie automations.yaml cez HA YAML loader
     path = Path(file_path)
     if not path.is_file():
-        logger.debug("Subor s automatizaciami %s neexistuje", file_path)
-        return []
+        raise AnalysisLoadError(f"Subor s automatizaciami {file_path} neexistuje")
 
     try:
         from homeassistant.util.yaml import load_yaml
 
         data = load_yaml(file_path)
     except Exception as err:
-        logger.warning("Nepodarilo sa precitat automatizacie z %s: %s", file_path, err)
-        return []
+        raise AnalysisLoadError(
+            f"Nepodarilo sa precitat automatizacie z {file_path}: {err}"
+        ) from err
 
+    if data is None:
+        return []
     if isinstance(data, list):
         return [item for item in data if isinstance(item, dict)]
     if isinstance(data, dict):
         return [data]
-    return []
+    raise AnalysisLoadError(
+        f"Neocakavany format dat v {file_path}: {type(data).__name__}"
+    )
 
 
 async def async_run_analysis(hass: HomeAssistant) -> list[Finding]:
@@ -92,14 +103,29 @@ def _build_issue_id(finding: Finding, used_ids: set[str]) -> str:
     return candidate
 
 
+def async_report_analysis_error(hass: HomeAssistant, reason: str) -> None:
+    # Pri chybe nacitania ponechame povodne nalezy a nahlasime zlyhanie analyzy do Repairs
+    ir.async_create_issue(
+        hass=hass,
+        domain=DOMAIN,
+        issue_id=ANALYSIS_ERROR_ISSUE_ID,
+        is_fixable=False,
+        is_persistent=False,
+        severity=IssueSeverity.ERROR,
+        translation_key="analysis_failed",
+        translation_placeholders={"reason": reason},
+    )
+
+
 def async_sync_repairs(hass: HomeAssistant, findings: list[Finding]) -> None:
     # Synchronizacia zistenych chyb do Home Assistant Repairs
+    ir.async_delete_issue(hass, DOMAIN, ANALYSIS_ERROR_ISSUE_ID)
     domain_data = hass.data.setdefault(DOMAIN, {})
     issue_registry = ir.async_get(hass)
     registry_issues: set[str] = {
         issue_id
         for domain, issue_id in list(issue_registry.issues)
-        if domain == DOMAIN
+        if domain == DOMAIN and issue_id != ANALYSIS_ERROR_ISSUE_ID
     }
     previous_issues: set[str] = (
         domain_data.setdefault("active_issues", set()) | registry_issues
