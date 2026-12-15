@@ -2,6 +2,8 @@ from core.helpers import (
     get_automation_alias,
     get_automation_mode,
     is_template,
+    iter_action_sequences,
+    iter_actions,
     parse_duration_seconds,
 )
 
@@ -29,4 +31,35 @@ def test_parse_duration_seconds():
     assert parse_duration_seconds("{{ states('input_number.cas') }}") is None
     assert parse_duration_seconds(True) is None
     assert parse_duration_seconds("") is None
+
+
+def test_iter_actions_and_sequences_nested():
+    actions = [
+        {
+            "choose": [
+                {"conditions": [], "sequence": [{"delay": "00:01:00"}]}
+            ],
+            "default": [{"action": "light.turn_off"}],
+        },
+        {
+            "if": [],
+            "then": [{"action": "switch.turn_off"}],
+        },
+        {
+            "parallel": [
+                {"sequence": [{"action": "switch.turn_on"}]},
+                {"wait_template": "{{ true }}"},
+            ]
+        },
+    ]
+
+    paths = [path for path, _ in iter_actions(actions)]
+    assert "actions[0].choose[0].sequence[0]" in paths
+    assert "actions[0].default[0]" in paths
+    assert "actions[1].then[0]" in paths
+    assert "actions[2].parallel[0].sequence[0]" in paths
+    assert "actions[2].parallel[1][0]" in paths
+
+    sequences = dict(iter_action_sequences(actions))
+    assert len(sequences["actions"]) == 3
 
