@@ -6,6 +6,8 @@ rules:
     layer: 3
     incident_refs: ["INC-07"]
     check_type: "wait_without_timeout"
+    params:
+      non_single_severity: "warning"
     message:
       what: "Čakacia akcia (wait_for_trigger alebo wait_template) nemá definovaný timeout."
       why: "Bez timeoutu môže automatizácia uviaznuť v neobmedzenom čakaní a zablokovať svoje dokončenie."

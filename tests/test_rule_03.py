@@ -259,3 +259,39 @@ def test_finding_preserves_automation_id(rules_catalog: list[Rule]):
     assert len(findings) == 2
     assert findings[0].automation_id == "auto_with_id"
     assert findings[1].automation_id is None
+
+
+def test_rule_03_severity_depends_on_mode(rules_catalog: list[Rule]):
+    # V rezime restart je to warning, v defaultnom single error
+    restart_auto = {
+        "alias": "Restart wait",
+        "mode": "restart",
+        "actions": [{"wait_template": "{{ true }}"}],
+    }
+    findings = analyze(restart_auto, rules_catalog)
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+
+    single_auto = {
+        "alias": "Default single wait",
+        "actions": [{"wait_template": "{{ true }}"}],
+    }
+    findings_single = analyze(single_auto, rules_catalog)
+    assert len(findings_single) == 1
+    assert findings_single[0].severity == "error"
+
+
+def test_rule_03_empty_zero_and_template_timeout(rules_catalog: list[Rule]):
+    automation = {
+        "alias": "Timeout edge cases",
+        "actions": [
+            {"wait_template": "{{ true }}", "timeout": ""},
+            {"wait_template": "{{ true }}", "timeout": "00:00:00"},
+            {"wait_template": "{{ true }}", "timeout": "{{ states('input_number.t') }}"},
+        ],
+    }
+    findings = analyze(automation, rules_catalog)
+    assert [f.path for f in findings] == [
+        "actions[0].wait_template",
+        "actions[1].wait_template",
+    ]

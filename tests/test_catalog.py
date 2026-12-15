@@ -16,7 +16,7 @@ def test_load_default_catalog_metadata():
     rule_03 = next(r for r in rules if r.id == "RULE-03")
     assert rule_03.layer == 3
     assert rule_03.incident_refs == ["INC-07"]
-    assert rule_03.params == {}
+    assert rule_03.params == {"non_single_severity": "warning"}
 
 
 def test_load_rule_with_params_and_metadata(tmp_path: Path):
