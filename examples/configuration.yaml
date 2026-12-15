@@ -1,0 +1,8 @@
+# Zakladna konfiguracia Home Assistanta pre testovanie
+frontend:
+config:
+repairs:
+developer_tools:
+
+# Povolenie nacitania automatizacii
+automation: !include automations.yaml

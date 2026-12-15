@@ -1,7 +1,7 @@
 services:
   homeassistant:
     container_name: homeassistant-test
-    image: "ghcr.io/home-assistant/home-assistant:stable"
+    image: "ghcr.io/home-assistant/home-assistant:2026.10.4"
     volumes:
       - ./ha_config:/config
       - ./custom_components:/config/custom_components
