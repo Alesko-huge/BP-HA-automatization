@@ -89,6 +89,7 @@ class EntityInfo:
 class AnalysisContext:
     entities: dict[str, EntityInfo] = field(default_factory=dict)
     automation_labels: dict[str, set[str]] = field(default_factory=dict)
+    sensor_pairings: dict[str, set[str]] = field(default_factory=dict)
     critical_label: str = "critical"
     ignore_label: str = "reliability_ignore"
 
@@ -98,4 +99,12 @@ class AnalysisContext:
         self.automation_labels = {
             str(key): _normalize_labels(labels)
             for key, labels in self.automation_labels.items()
+        }
+        self.sensor_pairings = {
+            str(key).strip().lower(): {
+                str(sensor_id).strip().lower()
+                for sensor_id in sensors
+                if str(sensor_id).strip()
+            }
+            for key, sensors in self.sensor_pairings.items()
         }

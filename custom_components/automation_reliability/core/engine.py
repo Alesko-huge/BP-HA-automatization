@@ -1,6 +1,7 @@
 import inspect
 from typing import Any, Callable
 
+from .checks.critical_feedback import check_critical_without_feedback
 from .checks.wait_timeout import check_wait_without_timeout
 from .models import AnalysisContext, Finding, Rule, normalize_label
 from .normalizer import normalize_automation
@@ -10,6 +11,7 @@ CheckFn = Callable[..., list[Finding]]
 # Register kontrolnych funkcii pre jednotlive typy pravidiel (Mapa)
 check_registry: dict[str, CheckFn] = {
     "wait_without_timeout": check_wait_without_timeout,
+    "critical_without_feedback": check_critical_without_feedback,
 }
 
 

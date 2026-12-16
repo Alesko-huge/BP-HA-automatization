@@ -12,3 +12,18 @@ rules:
       what: "Čakacia akcia (wait_for_trigger alebo wait_template) nemá definovaný timeout."
       why: "Bez timeoutu môže automatizácia uviaznuť v neobmedzenom čakaní a zablokovať svoje dokončenie."
       how: "Pridajte kľúč 'timeout' (napr. timeout: '00:15:00') do čakacej akcie."
+
+  - id: "RULE-06"
+    name: "Critical device action without feedback verification"
+    enabled: true
+    severity: "warning"
+    layer: 5
+    incident_refs: ["INC-03", "INC-06", "INC-10"]
+    check_type: "critical_without_feedback"
+    params:
+      critical_domains: ["lock", "valve", "cover", "climate"]
+      notify_severity: "error"
+    message:
+      what: "Kritická akcia bez overenia spätnej väzby."
+      why: "Volanie služby v HA je typu fire-and-forget; pri výpadku spojenia alebo jednosmernom ovládaní môže zlyhať bez zmeny stavu (a prípadné hlásenie notify.* odošle falošné potvrdenie)."
+      how: "Doplňte po akcii wait_for_trigger, wait_template alebo podmienku overenia cieľovej entity či spárovaného senzora s rovnakým zariadením a ošetrite neúspech."
