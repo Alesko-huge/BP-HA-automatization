@@ -5,13 +5,16 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.issue_registry import IssueSeverity
 from homeassistant.util import slugify
 
 from .core.catalog import load_rules
 from .core.engine import analyze
-from .core.models import Finding, Rule
+from .core.models import AnalysisContext, EntityInfo, Finding, Rule
 from .const import DOMAIN
 
 logger = logging.getLogger(__name__)
@@ -76,6 +79,73 @@ def load_automations_file(file_path: str) -> list[dict[str, Any]]:
     )
 
 
+def _resolve_labels(raw_labels: Any, label_names: dict[str, str]) -> set[str]:
+    resolved: set[str] = set()
+    for label_id in raw_labels or ():
+        text_id = str(label_id).strip()
+        if not text_id:
+            continue
+        resolved.add(text_id)
+        label_name = label_names.get(text_id, "").strip()
+        if label_name:
+            resolved.add(label_name)
+    return resolved
+
+
+def build_analysis_context(hass: HomeAssistant) -> AnalysisContext:
+    # Nacitame registre HA do cisteho Python kontextu pre analyticke jadro
+    entity_reg = er.async_get(hass)
+    device_reg = dr.async_get(hass)
+    label_reg = lr.async_get(hass)
+
+    label_names = {
+        entry.label_id: entry.name
+        for entry in label_reg.async_list_labels()
+        if entry.name
+    }
+
+    entities: dict[str, EntityInfo] = {}
+    automation_labels: dict[str, set[str]] = {}
+
+    for entry in entity_reg.entities.values():
+        combined_labels = set(entry.labels or ())
+        if entry.device_id:
+            device = device_reg.async_get(entry.device_id)
+            if device and device.labels:
+                combined_labels.update(device.labels)
+
+        resolved_labels = _resolve_labels(combined_labels, label_names)
+
+        if entry.platform == "automation" and entry.unique_id and resolved_labels:
+            automation_labels[str(entry.unique_id)] = resolved_labels
+
+        state = hass.states.get(entry.entity_id)
+        state_device_class = state.attributes.get("device_class") if state else None
+        device_class = entry.device_class or entry.original_device_class or state_device_class
+
+        entities[entry.entity_id] = EntityInfo(
+            entity_id=entry.entity_id,
+            platform=entry.platform or "",
+            device_id=entry.device_id,
+            device_class=str(device_class) if device_class else None,
+            labels=resolved_labels,
+        )
+
+    # Doplnime entity, ktore su iba v runtime stavoch (napr. ciste YAML pomocniky)
+    for state in hass.states.async_all():
+        if state.entity_id not in entities:
+            device_class = state.attributes.get("device_class")
+            entities[state.entity_id] = EntityInfo(
+                entity_id=state.entity_id,
+                device_class=str(device_class) if device_class else None,
+            )
+
+    return AnalysisContext(
+        entities=entities,
+        automation_labels=automation_labels,
+    )
+
+
 async def async_run_analysis(hass: HomeAssistant) -> list[Finding]:
     # Neblokujuce spustenie analyzy cez executor
     rules_path = get_rules_path(hass)
@@ -83,9 +153,10 @@ async def async_run_analysis(hass: HomeAssistant) -> list[Finding]:
 
     rules = await hass.async_add_executor_job(load_rules_file, rules_path)
     automations = await hass.async_add_executor_job(load_automations_file, automations_path)
+    context = build_analysis_context(hass)
 
     findings: list[Finding] = await hass.async_add_executor_job(
-        analyze, automations, rules
+        analyze, automations, rules, context
     )
     return findings
 
