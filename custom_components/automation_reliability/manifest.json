@@ -7,5 +7,6 @@
   "iot_class": "local_push",
   "requirements": [],
   "codeowners": ["@Alesko-huge"],
-  "documentation": "https://github.com/Alesko-huge/BP-HA-automatization"
+  "documentation": "https://github.com/Alesko-huge/BP-HA-automatization",
+  "issue_tracker": "https://github.com/Alesko-huge/BP-HA-automatization/issues"
 }

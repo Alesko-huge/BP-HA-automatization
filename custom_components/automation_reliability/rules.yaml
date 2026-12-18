@@ -26,4 +26,4 @@ rules:
     message:
       what: "Kritická akcia bez overenia spätnej väzby."
       why: "Volanie služby v HA je typu fire-and-forget; pri výpadku spojenia alebo jednosmernom ovládaní môže zlyhať bez zmeny stavu (a prípadné hlásenie notify.* odošle falošné potvrdenie)."
-      how: "Doplňte po akcii wait_for_trigger, wait_template alebo podmienku overenia cieľovej entity či spárovaného senzora s rovnakým zariadením a ošetrite neúspech."
+      how: "Doplňte po akcii wait_for_trigger, wait_template alebo podmienku overenia cieľovej entity či senzora z rovnakého zariadenia a ošetrite neúspech."
