@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import Any
 
@@ -12,12 +11,10 @@ from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.issue_registry import IssueSeverity
 from homeassistant.util import slugify
 
+from .const import DOMAIN
 from .core.catalog import load_rules
 from .core.engine import analyze
 from .core.models import AnalysisContext, EntityInfo, Finding, Rule
-from .const import DOMAIN
-
-logger = logging.getLogger(__name__)
 
 ANALYSIS_ERROR_ISSUE_ID = "analysis_failed"
 
@@ -28,12 +25,11 @@ class AnalysisLoadError(Exception):
 
 
 def get_rules_path(hass: HomeAssistant) -> Path:
-    # Hladame priamo v priecinku integracie: custom_components/automation_reliability/rules.yaml
+    # Hladame v priecinku integracie, prip. zalozne v <config>/rules.yaml
     local_path = Path(__file__).parent / "rules.yaml"
     if local_path.is_file():
         return local_path
 
-    # Fallback na konfiguracny priecinok HA: <config>/rules.yaml
     config_path = Path(hass.config.path("rules.yaml"))
     if config_path.is_file():
         return config_path
@@ -42,7 +38,6 @@ def get_rules_path(hass: HomeAssistant) -> Path:
 
 
 def load_rules_file(rules_path: Path) -> list[Rule]:
-    # Synchronne nacitanie pravidiel zo suboru
     if not rules_path.is_file():
         raise AnalysisLoadError(f"Subor s pravidlami nebol najdeny na ceste {rules_path}")
     try:
@@ -54,7 +49,6 @@ def load_rules_file(rules_path: Path) -> list[Rule]:
 
 
 def load_automations_file(file_path: str) -> list[dict[str, Any]]:
-    # Synchronne nacitanie automations.yaml cez HA YAML loader
     path = Path(file_path)
     if not path.is_file():
         raise AnalysisLoadError(f"Subor s automatizaciami {file_path} neexistuje")
@@ -79,9 +73,9 @@ def load_automations_file(file_path: str) -> list[dict[str, Any]]:
     )
 
 
-def _resolve_labels(raw_labels: Any, label_names: dict[str, str]) -> set[str]:
+def _resolve_labels(label_ids: set[str], label_names: dict[str, str]) -> set[str]:
     resolved: set[str] = set()
-    for label_id in raw_labels or ():
+    for label_id in label_ids:
         text_id = str(label_id).strip()
         if not text_id:
             continue
@@ -93,7 +87,7 @@ def _resolve_labels(raw_labels: Any, label_names: dict[str, str]) -> set[str]:
 
 
 def build_analysis_context(hass: HomeAssistant) -> AnalysisContext:
-    # Nacitame registre HA do cisteho Python kontextu pre analyticke jadro
+    # Nacitame z HA registrov len udaje potrebne pre jadro (device_id a stitky)
     entity_reg = er.async_get(hass)
     device_reg = dr.async_get(hass)
     label_reg = lr.async_get(hass)
@@ -108,36 +102,22 @@ def build_analysis_context(hass: HomeAssistant) -> AnalysisContext:
     automation_labels: dict[str, set[str]] = {}
 
     for entry in entity_reg.entities.values():
-        combined_labels = set(entry.labels or ())
+        combined_labels: set[str] = set(entry.labels or ())
         if entry.device_id:
             device = device_reg.async_get(entry.device_id)
             if device and device.labels:
                 combined_labels.update(device.labels)
 
-        resolved_labels = _resolve_labels(combined_labels, label_names)
+        resolved_labels = _resolve_labels(combined_labels, label_names) if combined_labels else set()
 
-        if entry.platform == "automation" and entry.unique_id and resolved_labels:
-            automation_labels[str(entry.unique_id)] = resolved_labels
-
-        state = hass.states.get(entry.entity_id)
-        state_device_class = state.attributes.get("device_class") if state else None
-        device_class = entry.device_class or entry.original_device_class or state_device_class
-
-        entities[entry.entity_id] = EntityInfo(
-            entity_id=entry.entity_id,
-            platform=entry.platform or "",
-            device_id=entry.device_id,
-            device_class=str(device_class) if device_class else None,
-            labels=resolved_labels,
-        )
-
-    # Doplnime entity, ktore su iba v runtime stavoch (napr. ciste YAML pomocniky)
-    for state in hass.states.async_all():
-        if state.entity_id not in entities:
-            device_class = state.attributes.get("device_class")
-            entities[state.entity_id] = EntityInfo(
-                entity_id=state.entity_id,
-                device_class=str(device_class) if device_class else None,
+        if entry.platform == "automation":
+            if entry.unique_id and resolved_labels:
+                automation_labels[str(entry.unique_id)] = resolved_labels
+        elif entry.device_id or resolved_labels:
+            entities[entry.entity_id] = EntityInfo(
+                entity_id=entry.entity_id,
+                device_id=entry.device_id,
+                labels=resolved_labels,
             )
 
     return AnalysisContext(
@@ -147,7 +127,6 @@ def build_analysis_context(hass: HomeAssistant) -> AnalysisContext:
 
 
 async def async_run_analysis(hass: HomeAssistant) -> list[Finding]:
-    # Neblokujuce spustenie analyzy cez executor
     rules_path = get_rules_path(hass)
     automations_path = hass.config.path("automations.yaml")
 
@@ -175,7 +154,7 @@ def _build_issue_id(finding: Finding, used_ids: set[str]) -> str:
 
 
 def async_report_analysis_error(hass: HomeAssistant, reason: str) -> None:
-    # Pri chybe nacitania ponechame povodne nalezy a nahlasime zlyhanie analyzy do Repairs
+    # Pri chybe nacitania ponechame povodne nalezy a nahlasime zlyhanie do Repairs
     ir.async_create_issue(
         hass=hass,
         domain=DOMAIN,
@@ -191,19 +170,14 @@ def async_report_analysis_error(hass: HomeAssistant, reason: str) -> None:
 def async_sync_repairs(hass: HomeAssistant, findings: list[Finding]) -> None:
     # Synchronizacia zistenych chyb do Home Assistant Repairs
     ir.async_delete_issue(hass, DOMAIN, ANALYSIS_ERROR_ISSUE_ID)
-    domain_data = hass.data.setdefault(DOMAIN, {})
     issue_registry = ir.async_get(hass)
-    registry_issues: set[str] = {
+    previous_issues: set[str] = {
         issue_id
         for domain, issue_id in list(issue_registry.issues)
         if domain == DOMAIN and issue_id != ANALYSIS_ERROR_ISSUE_ID
     }
-    previous_issues: set[str] = (
-        domain_data.setdefault("active_issues", set()) | registry_issues
-    )
 
     current_issues: set[str] = set()
-
     for finding in findings:
         issue_id = _build_issue_id(finding, current_issues)
         current_issues.add(issue_id)
@@ -232,8 +206,6 @@ def async_sync_repairs(hass: HomeAssistant, findings: list[Finding]) -> None:
             },
         )
 
-    # Automaticke vymazanie chyb, ktore uz pouzivatel opravil alebo odstranil
+    # Automaticke vymazanie chyb, ktore uz pouzivatel opravil alebo potlacil
     for old_issue_id in previous_issues - current_issues:
         ir.async_delete_issue(hass, DOMAIN, old_issue_id)
-
-    domain_data["active_issues"] = current_issues

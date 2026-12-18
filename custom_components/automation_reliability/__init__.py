@@ -96,7 +96,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unsub_reload = hass.bus.async_listen("automation_reloaded", on_automation_reloaded)
     listeners.append(unsub_reload)
 
-    # Automaticke spustenie pri zmene stitkov alebo device_class v registroch HA
+    # Automaticke spustenie pri zmene stitkov v registroch HA
     async def on_registry_updated(event: Any) -> None:
         if not hass.is_running:
             return
@@ -104,7 +104,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if event.data.get("action") != "update":
                 return
             changes = event.data.get("changes") or {}
-            if "labels" not in changes and "device_class" not in changes:
+            if "labels" not in changes:
                 return
         logger.debug("Prijata zmena v registri (%s), spustam analyzu...", event.event_type)
         await run_analysis_and_sync()
