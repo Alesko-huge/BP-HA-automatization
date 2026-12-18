@@ -24,7 +24,7 @@ Custom integrácia pre Home Assistant (bakalárska práca), ktorá kontroluje ko
 4. Pridajte integráciu v **Nastavenia → Zariadenia a služby → Pridať integráciu → Automation Reliability Analyzer**.
 5. Nálezy sa zobrazia v **Nastavenia → Systém → Opravy**. Analýza beží automaticky po štarte HA a po reloade automatizácií, prípadne ju možno spustiť ručne v **Vývojárske nástroje → Akcie** (`automation_reliability.analyze`).
 
-Ukážkový súbor `examples/automations.yaml` obsahuje jednu chybnú automatizáciu bez `timeout:` (`RULE-03`) a jednu opravenú.
+Ukážkový súbor `examples/automations.yaml` obsahuje chybné aj opravené automatizácie pre `RULE-03` (chýbajúci `timeout:`) a `RULE-06` (kritické zariadenie bez spätnej väzby).
 
 ## Spustenie testov
 
