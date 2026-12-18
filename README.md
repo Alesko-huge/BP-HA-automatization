@@ -12,10 +12,14 @@ Custom integrácia pre Home Assistant (bakalárska práca), ktorá kontroluje ko
 
 ## Inštalácia do existujúceho Home Assistantu
 
-- **Cez HACS:** otvorte **HACS → `⋮` → Custom repositories**, vložte `https://github.com/Alesko-huge/BP-HA-automatization` (kategória **Integration**), stiahnite integráciu a reštartujte HA.
+- **Cez HACS (GitHub link):**
+  1. V ľavom menu otvorte **HACS** a kliknite na **tri bodky `⋮` v pravom hornom rohu** → **Vlastné úložiská (Custom repositories)**.
+  2. Vložte `https://github.com/Alesko-huge/BP-HA-automatization`, vyberte typ **Integrácia (Integration)** a kliknite **Pridať**.
+  3. Zavrite okno, obnovte stránku HACS (**F5**), vyhľadajte **Automation Reliability Analyzer**, rozkliknite ho a kliknite **Stiahnuť (Download)**.
+  4. Reštartujte Home Assistant.
 - **Ručne (bez HACS):** skopírujte priečinok `custom_components/automation_reliability/` do `<config>/custom_components/` a reštartujte HA.
 
-Po reštarte pridajte integráciu v **Nastavenia → Zariadenia a služby → Pridať integráciu → Automation Reliability Analyzer**.
+Po reštarte zapnite integráciu v **Nastavenia → Zariadenia a služby → Pridať integráciu → Automation Reliability Analyzer**.
 
 ## Spustenie v Dockeri (testovacie prostredie)
 
@@ -32,7 +36,7 @@ Po reštarte pridajte integráciu v **Nastavenia → Zariadenia a služby → Pr
 4. Pridajte integráciu v **Nastavenia → Zariadenia a služby → Pridať integráciu → Automation Reliability Analyzer**.
 5. Nálezy sa zobrazia v **Nastavenia → Systém → Opravy**. Analýza beží automaticky po štarte HA, po reloade automatizácií aj po zmene štítkov, prípadne ju možno spustiť ručne v **Vývojárske nástroje → Akcie** (`automation_reliability.analyze`).
 
-Ukážkový súbor `examples/automations.yaml` obsahuje chybné aj opravené automatizácie pre `RULE-03` (chýbajúci `timeout:`) a `RULE-06` (kritické zariadenie bez spätnej väzby).
+Ukážkový súbor `examples/automations.yaml` obsahuje chybné aj opravené automatizácie pre `RULE-03` (chýbajúci `timeout:`) a `RULE-06` (kritické zariadenie bez spätnej väzby). Používa fiktívne entity na overenie analýzy v Opravách (automatizácie netreba spúšťať).
 
 - **Potlačenie nálezov:** automatizácii v HA možno pridať štítok `reliability_ignore` (vynechá celú automatizáciu) alebo `ignore_rule_03` / `ignore_rule_06` (vypne iba konkrétne pravidlo).
 - **Kritické zariadenia (`RULE-06`):** domény `lock`, `valve`, `cover` a `climate` sa kontrolujú automaticky; akúkoľvek ďalšiu entitu alebo zariadenie (napr. `switch.*`) možno označiť štítkom `critical`.
