@@ -13,8 +13,8 @@ def _normalize_labels(labels: set[str] | list[str] | tuple[str, ...] | None) -> 
 
 
 class FindingMessage(dict[str, Any]):
-    def __init__(self, what: str = "", why: str = "", how: str = "", **kwargs: Any) -> None:
-        super().__init__(what=what, why=why, how=how, **kwargs)
+    def __init__(self, what: str = "", why: str = "", how: str = "") -> None:
+        super().__init__(what=what, why=why, how=how)
 
     @property
     def what(self) -> str:
@@ -40,15 +40,6 @@ class Rule:
     incident_refs: list[str] = field(default_factory=list)
     params: dict[str, Any] = field(default_factory=dict)
     message: FindingMessage = field(default_factory=FindingMessage)
-    extra: dict[str, Any] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        if isinstance(self.message, dict) and not isinstance(self.message, FindingMessage):
-            self.message = FindingMessage(**self.message)
-        if self.params is None:
-            self.params = {}
-        if self.incident_refs is None:
-            self.incident_refs = []
 
 
 @dataclass
@@ -60,28 +51,14 @@ class Finding:
     message: FindingMessage = field(default_factory=FindingMessage)
     automation_id: str | None = None
 
-    def __post_init__(self) -> None:
-        if isinstance(self.message, dict) and not isinstance(self.message, FindingMessage):
-            self.message = FindingMessage(**self.message)
-
 
 @dataclass
 class EntityInfo:
     entity_id: str
-    domain: str = ""
-    platform: str = ""
     device_id: str | None = None
-    device_class: str | None = None
     labels: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
-        if not self.domain and "." in self.entity_id:
-            self.domain = self.entity_id.split(".", 1)[0].lower()
-        else:
-            self.domain = self.domain.lower()
-        self.platform = self.platform.lower()
-        if self.device_class:
-            self.device_class = self.device_class.lower()
         self.labels = _normalize_labels(self.labels)
 
 
@@ -89,7 +66,6 @@ class EntityInfo:
 class AnalysisContext:
     entities: dict[str, EntityInfo] = field(default_factory=dict)
     automation_labels: dict[str, set[str]] = field(default_factory=dict)
-    sensor_pairings: dict[str, set[str]] = field(default_factory=dict)
     critical_label: str = "critical"
     ignore_label: str = "reliability_ignore"
 
@@ -99,12 +75,4 @@ class AnalysisContext:
         self.automation_labels = {
             str(key): _normalize_labels(labels)
             for key, labels in self.automation_labels.items()
-        }
-        self.sensor_pairings = {
-            str(key).strip().lower(): {
-                str(sensor_id).strip().lower()
-                for sensor_id in sensors
-                if str(sensor_id).strip()
-            }
-            for key, sensors in self.sensor_pairings.items()
         }

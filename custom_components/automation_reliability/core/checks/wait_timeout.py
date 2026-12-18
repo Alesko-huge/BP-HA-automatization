@@ -7,35 +7,30 @@ from ..helpers import (
     iter_actions,
     parse_duration_seconds,
 )
-from ..models import Finding, Rule
+from ..models import Finding, FindingMessage, Rule
 
 
 def _has_valid_timeout(action: dict[str, Any]) -> bool:
-    if "timeout" not in action or action["timeout"] is None:
+    timeout = action.get("timeout")
+    if timeout is None:
         return False
-
-    timeout = action["timeout"]
     if is_template(timeout):
         return True
-
-    if isinstance(timeout, str) and not timeout.strip():
-        return False
-
     seconds = parse_duration_seconds(timeout)
-    if seconds is not None and seconds <= 0:
-        return False
+    return seconds is not None and seconds > 0
 
-    return True
+
+def _has_trigger_for(action: dict[str, Any]) -> bool:
+    return any(
+        isinstance(t, dict) and t.get("for") is not None
+        for t in action["wait_for_trigger"]
+    )
 
 
 def check_wait_without_timeout(
     automation: dict[str, Any],
     rule: Rule,
 ) -> list[Finding]:
-    actions = automation.get("actions", [])
-    if not isinstance(actions, list):
-        return []
-
     automation_alias = get_automation_alias(automation)
     mode = get_automation_mode(automation)
     # V rezime single hrozi trvale zablokovanie, mimo single ide len o varovanie
@@ -46,16 +41,28 @@ def check_wait_without_timeout(
     )
 
     findings: list[Finding] = []
-    for action_path, action in iter_actions(actions, "actions"):
+    for action_path, action in iter_actions(automation["actions"], "actions"):
         for wait_key in ("wait_for_trigger", "wait_template"):
             if wait_key in action and not _has_valid_timeout(action):
+                what = f"{rule.message.what} (krok: {wait_key}, mode: {mode})"
+                if wait_key == "wait_for_trigger" and _has_trigger_for(action):
+                    how = (
+                        f"{rule.message.how} Vnútorné 'for:' nenahrádza timeout – "
+                        f"nastavte timeout dlhší než 'for:' v kroku {wait_key}."
+                    )
+                else:
+                    how = f"{rule.message.how} (krok: {wait_key})"
                 findings.append(
                     Finding(
                         rule_id=rule.id,
                         automation_alias=automation_alias,
                         path=f"{action_path}.{wait_key}",
                         severity=severity,
-                        message=rule.message,
+                        message=FindingMessage(
+                            what=what,
+                            why=rule.message.why,
+                            how=how,
+                        ),
                     )
                 )
 

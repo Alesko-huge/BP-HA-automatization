@@ -20,8 +20,8 @@ def get_automation_mode(automation: dict[str, Any]) -> str:
 
 
 def _to_number(value: Any) -> float | None:
-    # Prevod ciselnej hodnoty, True/False a sablony preskocime
-    if isinstance(value, bool) or is_template(value):
+    # Prevod ciselnej hodnoty, True/False preskocime
+    if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         return float(value)

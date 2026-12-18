@@ -9,47 +9,33 @@ IGNORED_SERVICES = {"update_entity", "reload_config_entry"}
 ENTITY_ID_RE = re.compile(r"\b([a-z][a-z0-9_]*\.[a-z0-9_]+)\b")
 
 
-def _extract_entity_ids(value: Any) -> list[str]:
-    items = value if isinstance(value, list) else [value]
-    result: list[str] = []
-    for item in items:
-        if isinstance(item, str) and "." in item and not is_template(item):
-            entity_id = item.strip().lower()
-            if entity_id not in result:
-                result.append(entity_id)
-    return result
-
-
 def _extract_action_targets(action: dict[str, Any]) -> list[str]:
+    sources: list[Any] = []
+    for container_key in ("target", "data"):
+        container = action.get(container_key)
+        if isinstance(container, dict) and "entity_id" in container:
+            sources.append(container["entity_id"])
+    if "entity_id" in action:
+        sources.append(action["entity_id"])
+
     targets: list[str] = []
-    sources = [
-        action.get("target", {}).get("entity_id") if isinstance(action.get("target"), dict) else None,
-        action.get("data", {}).get("entity_id") if isinstance(action.get("data"), dict) else None,
-        action.get("entity_id"),
-    ]
     for source in sources:
-        if source is None:
-            continue
-        for entity_id in _extract_entity_ids(source):
-            if entity_id not in targets:
-                targets.append(entity_id)
+        items = source if isinstance(source, list) else [source]
+        for item in items:
+            if isinstance(item, str) and "." in item and not is_template(item):
+                entity_id = item.strip().lower()
+                if entity_id not in targets:
+                    targets.append(entity_id)
     return targets
 
 
 def _collect_entity_refs(node: Any, refs: set[str]) -> None:
     if isinstance(node, str):
-        for match in ENTITY_ID_RE.findall(node.lower()):
-            refs.add(match)
-        return
-
-    if isinstance(node, list):
+        refs.update(ENTITY_ID_RE.findall(node.lower()))
+    elif isinstance(node, list):
         for item in node:
             _collect_entity_refs(item, refs)
-        return
-
-    if isinstance(node, dict):
-        if "entity_id" in node:
-            refs.update(_extract_entity_ids(node["entity_id"]))
+    elif isinstance(node, dict):
         for value in node.values():
             _collect_entity_refs(value, refs)
 
@@ -77,11 +63,13 @@ def _is_critical_entity(
     context: AnalysisContext | None,
     critical_domains: set[str],
 ) -> bool:
-    info = context.entities.get(entity_id) if context else None
-    domain = info.domain if info else entity_id.split(".", 1)[0].lower()
+    domain = entity_id.split(".", 1)[0]
     if domain in critical_domains:
         return True
-    return bool(info and context and context.critical_label in info.labels)
+    if context is None:
+        return False
+    info = context.entities.get(entity_id)
+    return info is not None and context.critical_label in info.labels
 
 
 def _refs_verify_targets(
@@ -89,31 +77,27 @@ def _refs_verify_targets(
     target_entities: list[str],
     context: AnalysisContext | None,
 ) -> bool:
-    # Overenie plati pre tu istu entitu, rovnake zariadenie alebo parovany senzor
+    # Overenie plati pre tu istu entitu alebo inu entitu z rovnakeho zariadenia
+    if not refs:
+        return False
     if set(target_entities) & refs:
         return True
-
     if context is None:
         return False
 
-    allowed_refs: set[str] = set()
-    target_devices: set[str] = set()
-    for entity_id in target_entities:
-        allowed_refs.update(context.sensor_pairings.get(entity_id, set()))
-        info = context.entities.get(entity_id)
-        if info and info.device_id:
-            target_devices.add(info.device_id)
+    target_devices = {
+        info.device_id
+        for entity_id in target_entities
+        if (info := context.entities.get(entity_id)) and info.device_id
+    }
+    if not target_devices:
+        return False
 
-    if refs & allowed_refs:
-        return True
-
-    if target_devices:
-        for ref in refs:
-            ref_info = context.entities.get(ref)
-            if ref_info and ref_info.device_id in target_devices:
-                return True
-
-    return False
+    return any(
+        (ref_info := context.entities.get(ref)) is not None
+        and ref_info.device_id in target_devices
+        for ref in refs
+    )
 
 
 def _has_verification_after(
@@ -122,12 +106,11 @@ def _has_verification_after(
     until_refs: set[str],
     context: AnalysisContext | None,
 ) -> bool:
-    if until_refs and _refs_verify_targets(until_refs, target_entities, context):
+    if _refs_verify_targets(until_refs, target_entities, context):
         return True
 
     for _, step in iter_actions(remaining_steps, "rest"):
-        step_refs = _extract_verification_refs(step)
-        if step_refs and _refs_verify_targets(step_refs, target_entities, context):
+        if _refs_verify_targets(_extract_verification_refs(step), target_entities, context):
             return True
 
     return False
@@ -146,21 +129,20 @@ def check_critical_without_feedback(
     rule: Rule,
     context: AnalysisContext | None = None,
 ) -> list[Finding]:
-    actions = automation.get("actions", [])
-    if not isinstance(actions, list):
-        return []
-
     raw_domains = rule.params.get("critical_domains", DEFAULT_CRITICAL_DOMAINS)
     critical_domains = {str(d).strip().lower() for d in raw_domains}
     notify_severity = str(rule.params.get("notify_severity", rule.severity))
     automation_alias = get_automation_alias(automation)
 
-    # Ulozime si podmienky z repeat.until, aby sa prejavili pri kontrole vnorenej sekvencie
+    # Podmienky z repeat.until sa prenesu na vnorenu sekvenciu aj jej podvetvy
     repeat_until_refs: dict[str, set[str]] = {}
     findings: list[Finding] = []
 
-    for seq_path, sequence in iter_action_sequences(actions, "actions"):
-        until_refs = repeat_until_refs.get(seq_path, set())
+    for seq_path, sequence in iter_action_sequences(automation["actions"], "actions"):
+        until_refs: set[str] = set()
+        for repeat_path, refs in repeat_until_refs.items():
+            if seq_path == repeat_path or seq_path.startswith(f"{repeat_path}["):
+                until_refs.update(refs)
 
         for idx, action in enumerate(sequence):
             if not isinstance(action, dict):
@@ -168,7 +150,7 @@ def check_critical_without_feedback(
 
             repeat_data = action.get("repeat")
             if isinstance(repeat_data, dict) and "until" in repeat_data:
-                loop_refs: set[str] = set(until_refs)
+                loop_refs: set[str] = set()
                 _collect_entity_refs(repeat_data["until"], loop_refs)
                 repeat_until_refs[f"{seq_path}[{idx}].repeat.sequence"] = loop_refs
 
@@ -180,10 +162,9 @@ def check_critical_without_feedback(
             if service_domain == "retry" or service_name in IGNORED_SERVICES:
                 continue
 
-            targets = _extract_action_targets(action)
             critical_targets = [
                 entity_id
-                for entity_id in targets
+                for entity_id in _extract_action_targets(action)
                 if _is_critical_entity(entity_id, context, critical_domains)
             ]
             if not critical_targets:
@@ -192,8 +173,7 @@ def check_critical_without_feedback(
             remaining_steps = sequence[idx + 1 :]
             if not _has_verification_after(remaining_steps, critical_targets, until_refs, context):
                 severity = notify_severity if _has_notify_after(remaining_steps) else rule.severity
-                entities_text = ", ".join(critical_targets)
-                what = f"{rule.message.what} ({raw_service} -> {entities_text})"
+                what = f"{rule.message.what} ({raw_service} -> {', '.join(critical_targets)})"
                 how = f"{rule.message.how} (entita: {critical_targets[0]})"
                 findings.append(
                     Finding(
